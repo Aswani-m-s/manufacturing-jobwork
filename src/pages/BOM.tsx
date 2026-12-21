@@ -495,7 +495,6 @@ function BOM() {
 
 function BomTableRow({
     bom,
-    items,
     getItemName,
     getItemCode,
     onToggle,
