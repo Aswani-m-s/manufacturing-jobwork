@@ -1,6 +1,6 @@
 # Manufacturing Job Work & Inventory Management System
 
-A web-based manufacturing inventory management system built with React, TypeScript, and Supabase. It helps manage items, Bills of Materials (BOM), subcontractors, job work, material dispatches, receipts, and stock movements.
+A web-based manufacturing inventory management system built with React, TypeScript, and Supabase. It manages items, Bills of Materials (BOM), subcontractors, job work, material dispatches, receipts, and stock movements.
 
 ## 1. Project Overview
 
@@ -24,10 +24,15 @@ The system maintains stock records at factory and subcontractor locations and re
 - Supabase JavaScript Client
 - PostgreSQL Functions and Triggers
 
+**Testing**
+- Vitest
+- ESLint
+- TypeScript compiler
+
 ## 3. Main Modules
 
 ### Dashboard
-Provides an overview of the manufacturing and inventory operations.
+Provides an overview of manufacturing and inventory operations.
 
 ### Item Master
 - Create and manage items.
@@ -46,7 +51,7 @@ Provides an overview of the manufacturing and inventory operations.
 ### Job Work
 - Create job-work orders.
 - Select the finished product, BOM, subcontractor, and planned quantity.
-- Store the required material quantities as job-work input snapshots.
+- Store required material quantities as job-work input snapshots.
 
 ### Dispatch
 - Record material dispatches to subcontractors.
@@ -95,7 +100,14 @@ Main database tables include:
 | receipt_input_consumption | Input consumption records |
 | stock_movements | Inventory transaction ledger |
 
-Database functions handle important operations such as job-work creation, dispatch, and receipt processing.
+The `stock_summary` view provides stock information by location.
+
+Important database functions include:
+- `create_job_work` – validates and creates job-work orders with input snapshots.
+- `dispatch_job_work` – validates and records material dispatches.
+- `receive_job_work` – validates and records finished-goods receipts.
+
+Database triggers protect transaction records and enforce selected data restrictions.
 
 ## 6. Business Rules
 
@@ -107,21 +119,23 @@ Database functions handle important operations such as job-work creation, dispat
 - Return quantities cannot be negative.
 - Total returned, rejected, and lost quantities cannot exceed the planned output.
 - Only accepted finished goods increase factory stock.
-- Stock movements and transaction records are protected against direct modification through database rules.
+- Dispatch and receipt transaction records are protected against direct modification.
+- Stock movement records are protected against direct modification.
+- Item type and unit of measurement cannot be changed after stock movements exist.
 
 ## 7. CRUD Permissions Matrix
 
 | Module | Create | Read | Update | Delete |
 |---|---|---|---|---|
 | Item Master | Yes | Yes | Yes | Subject to database restrictions |
-| BOM | Yes | Yes | Limited | Subject to database restrictions |
+| BOM | Yes | Yes | Limited | Restricted |
 | Subcontractors | Yes | Yes | Yes | Subject to database restrictions |
-| Job Work | Yes | Yes | Limited | Restricted by database rules |
+| Job Work | Yes | Yes | Limited | Restricted |
 | Dispatch | Yes | Yes | No | No |
 | Receipts | Yes | Yes | No | No |
 | Stock Ledger | No | Yes | No | No |
 
-Transaction records are designed to preserve an audit history rather than allow ordinary editing or deletion.
+Dispatch and receipt transactions are designed to preserve an audit history rather than allow ordinary editing or deletion.
 
 ## 8. Installation and Setup
 
@@ -152,7 +166,28 @@ VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_publishable_key
 ```
 
-Use your own Supabase project URL and publishable key.
+Use your own Supabase project URL and publishable key. Never expose database passwords or secret/service-role keys in frontend code.
+
+### Configure the database
+
+The `supabase` directory contains:
+
+- `schema.sql` – exported PostgreSQL database schema.
+- `seed.sql` – sample master data.
+
+Restore the schema and seed data into a new PostgreSQL database using PostgreSQL `psql`, in this order:
+
+1. Restore `schema.sql`.
+2. Restore `seed.sql`.
+
+For example, using a PostgreSQL connection:
+
+```bash
+psql "YOUR_DATABASE_CONNECTION_STRING" -f supabase/schema.sql
+psql "YOUR_DATABASE_CONNECTION_STRING" -f supabase/seed.sql
+```
+
+Use a secure connection and do not commit database credentials.
 
 ### Start the development server
 
@@ -162,32 +197,68 @@ npm run dev
 
 Open the local URL displayed in the terminal.
 
-## 9. Security
+## 9. Testing and Validation
 
-- Environment variables are excluded from Git.
-- Database access is controlled using Supabase Row Level Security policies.
+Automated business-rule tests are implemented using Vitest.
+
+Run tests:
+
+```bash
+npm test
+```
+
+Check code quality:
+
+```bash
+npm run lint
+```
+
+Create a production build:
+
+```bash
+npm run build
+```
+
+The current test suite includes six tests covering:
+- Positive quantity validation.
+- Rejection of zero and negative quantities.
+- Dispatch quantity limits.
+- Factory stock sufficiency.
+- Receipt quantity limits.
+- Subcontractor process suitability.
+
+The tests validate extracted business-rule functions; they do not replace integration tests against the live database.
+
+## 10. Security
+
+- Environment files are excluded from Git.
 - Important business operations are handled through PostgreSQL functions.
 - Transaction history is protected using database triggers.
-- The current assessment version does not include user authentication. Supabase Auth and user-specific RLS policies are recommended before production deployment.
+- Row Level Security is enabled on the database tables.
+- The current assessment version does not include user authentication.
+- Some policies permit public access for assessment use and are not suitable for production.
 
-## 10. Assumptions and Current Limitations
+Before production deployment, public policies should be replaced with authenticated, user-specific RLS policies and appropriate role-based permissions.
+
+## 11. Assumptions and Current Limitations
 
 - The current version is designed as an assessment project and does not include a complete user-role and permission system.
-- Stock adjustments and transaction reversal workflows require additional implementation.
-- Input material consumption and subcontractor-held stock reconciliation need further validation.
+- Input material consumption and subcontractor-held stock reconciliation require further implementation and validation.
+- Stock adjustment and transaction reversal workflows require additional implementation.
 - Quantity precision should respect each item's unit of measurement.
-- Automated business-rule testing and additional database validation should be completed before production use.
+- Database integration tests and additional security validation are still required.
+- The current seed file contains sample master data and does not represent a complete production dataset.
 
-## 11. Future Improvements
+## 12. Future Improvements
 
 - Supabase authentication and role-based access control.
-- Complete stock reconciliation and material consumption tracking.
+- Complete input material consumption and stock reconciliation.
 - Stock adjustment and transaction reversal workflows.
 - Advanced reports and analytics.
-- Automated database and frontend tests.
+- Automated database integration tests.
 - Improved audit logging and production security.
 
-## 12. Author
+## 13. Author
 
 **Aswani M S**
 
