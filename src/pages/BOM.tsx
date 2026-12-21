@@ -48,8 +48,6 @@ function BOM() {
     ])
 
     async function fetchData() {
-        setLoading(true)
-
         try {
             const { data: itemData, error: itemError } = await supabase
                 .from('items')
@@ -58,8 +56,6 @@ function BOM() {
 
             if (itemError) throw itemError
 
-            setItems(itemData || [])
-
             const { data: bomData, error: bomError } = await supabase
                 .from('bom_headers')
                 .select('*')
@@ -67,10 +63,13 @@ function BOM() {
 
             if (bomError) throw bomError
 
+            setItems(itemData || [])
             setBoms(bomData || [])
         } catch (error: unknown) {
             toast.error(
-                error instanceof Error ? error.message : 'Unable to load BOM data'
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to load BOM data'
             )
         } finally {
             setLoading(false)
@@ -78,7 +77,11 @@ function BOM() {
     }
 
     useEffect(() => {
-        fetchData()
+        async function loadBOMData() {
+            await fetchData()
+        }
+
+        void loadBOMData()
     }, [])
 
     const finishedGoods = items.filter(
@@ -213,7 +216,9 @@ function BOM() {
             await fetchData()
         } catch (error: unknown) {
             toast.error(
-                error instanceof Error ? error.message : 'Unable to create BOM'
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to create BOM'
             )
         } finally {
             setSaving(false)
@@ -465,7 +470,10 @@ function BOM() {
                             ))}
 
                             {rawMaterials.length === 0 && (
-                                <p>No active raw materials available. Add raw materials in Item Master first.</p>
+                                <p>
+                                    No active raw materials available. Add raw
+                                    materials in Item Master first.
+                                </p>
                             )}
 
                             <div className="modal-actions">
@@ -507,8 +515,6 @@ function BomTableRow({
 
     useEffect(() => {
         async function fetchInputs() {
-            setLoadingMaterials(true)
-
             const { data, error } = await supabase
                 .from('bom_inputs')
                 .select('input_item_id, quantity_per_unit')
@@ -523,7 +529,7 @@ function BomTableRow({
             setLoadingMaterials(false)
         }
 
-        fetchInputs()
+        void fetchInputs()
     }, [bom.id])
 
     return (

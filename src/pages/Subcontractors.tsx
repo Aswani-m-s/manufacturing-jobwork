@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
     Plus, Users, Pencil, Trash2, Search, X
 } from 'lucide-react'
@@ -30,6 +31,11 @@ interface FormData {
     email: string
     address: string
     is_active: boolean
+}
+
+interface SubcontractorData {
+    subcontractors: Subcontractor[]
+    processes: Process[]
 }
 
 const emptyForm: FormData = {
@@ -63,9 +69,7 @@ function Subcontractors() {
     const [processSubcontractor, setProcessSubcontractor] =
         useState<Subcontractor | null>(null)
 
-    async function fetchSubcontractors() {
-        setLoading(true)
-
+    async function loadData(): Promise<SubcontractorData> {
         const [subResult, processResult] = await Promise.all([
             supabase
                 .from('subcontractors')
@@ -77,23 +81,67 @@ function Subcontractors() {
                 .select('*'),
         ])
 
-        if (subResult.error) {
-            toast.error(subResult.error.message)
-        } else {
-            setSubcontractors(subResult.data || [])
-        }
+        if (subResult.error) throw subResult.error
+        if (processResult.error) throw processResult.error
 
-        if (processResult.error) {
-            toast.error(processResult.error.message)
-        } else {
-            setProcesses(processResult.data || [])
+        return {
+            subcontractors: (subResult.data || []) as Subcontractor[],
+            processes: (processResult.data || []) as Process[],
         }
+    }
 
-        setLoading(false)
+    function updateData(data: SubcontractorData) {
+        setSubcontractors(data.subcontractors)
+        setProcesses(data.processes)
+    }
+
+    async function fetchSubcontractors() {
+        setLoading(true)
+
+        try {
+            const data = await loadData()
+            updateData(data)
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to load subcontractors'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
-        fetchSubcontractors()
+        let cancelled = false
+
+        async function loadInitialData() {
+            try {
+                const data = await loadData()
+
+                if (!cancelled) {
+                    updateData(data)
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    toast.error(
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to load subcontractors'
+                    )
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false)
+                }
+            }
+        }
+
+        void loadInitialData()
+
+        return () => {
+            cancelled = true
+        }
     }, [])
 
     function openAddForm() {
@@ -117,7 +165,7 @@ function Subcontractors() {
         setShowForm(true)
     }
 
-    async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault()
 
         if (!form.name.trim()) {

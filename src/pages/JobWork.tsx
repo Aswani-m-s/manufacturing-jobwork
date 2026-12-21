@@ -42,6 +42,14 @@ interface JobWork {
     created_at: string
 }
 
+interface JobWorkData {
+    items: Item[]
+    boms: BOM[]
+    subcontractors: Subcontractor[]
+    jobs: JobWork[]
+    processes: Process[]
+}
+
 function JobWork() {
     const [items, setItems] = useState<Item[]>([])
     const [boms, setBoms] = useState<BOM[]>([])
@@ -62,9 +70,7 @@ function JobWork() {
         subcontractor_id: '',
     })
 
-    async function fetchData() {
-        setLoading(true)
-
+    async function loadData(): Promise<JobWorkData> {
         const [
             itemResult,
             bomResult,
@@ -94,21 +100,70 @@ function JobWork() {
             jobResult.error ||
             processResult.error
 
-        if (error) {
-            toast.error(error.message)
-        } else {
-            setItems(itemResult.data || [])
-            setBoms(bomResult.data || [])
-            setSubcontractors(subResult.data || [])
-            setJobs(jobResult.data || [])
-            setProcesses(processResult.data || [])
-        }
+        if (error) throw error
 
-        setLoading(false)
+        return {
+            items: itemResult.data || [],
+            boms: bomResult.data || [],
+            subcontractors: subResult.data || [],
+            jobs: jobResult.data || [],
+            processes: processResult.data || [],
+        }
+    }
+
+    function updateData(data: JobWorkData) {
+        setItems(data.items)
+        setBoms(data.boms)
+        setSubcontractors(data.subcontractors)
+        setJobs(data.jobs)
+        setProcesses(data.processes)
+    }
+
+    async function fetchData() {
+        try {
+            const data = await loadData()
+            updateData(data)
+        } catch (error: unknown) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to load job work data'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
-        fetchData()
+        let cancelled = false
+
+        async function loadInitialData() {
+            try {
+                const data = await loadData()
+
+                if (!cancelled) {
+                    updateData(data)
+                }
+            } catch (error: unknown) {
+                if (!cancelled) {
+                    toast.error(
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to load job work data'
+                    )
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false)
+                }
+            }
+        }
+
+        void loadInitialData()
+
+        return () => {
+            cancelled = true
+        }
     }, [])
 
     const finishedGoods = items.filter(
@@ -168,6 +223,7 @@ function JobWork() {
             !form.output_item_id ||
             !form.bom_id ||
             !form.subcontractor_id ||
+            !Number.isFinite(Number(form.quantity)) ||
             Number(form.quantity) <= 0
         ) {
             toast.error('Please complete all required fields')
@@ -216,7 +272,6 @@ function JobWork() {
 
     return (
         <div className="items-page">
-
             <div className="page-heading">
                 <div>
                     <h1>Job Work Management</h1>
@@ -324,7 +379,6 @@ function JobWork() {
             {showForm && (
                 <div className="modal-overlay">
                     <div className="item-modal">
-
                         <div className="modal-heading">
                             <h2>Create Job Work</h2>
 
@@ -338,7 +392,6 @@ function JobWork() {
                         </div>
 
                         <form onSubmit={handleSubmit}>
-
                             <label htmlFor="job-number">
                                 Job Number *
                             </label>
@@ -464,12 +517,10 @@ function JobWork() {
                                     {saving ? 'Creating...' : 'Create Job Work'}
                                 </button>
                             </div>
-
                         </form>
                     </div>
                 </div>
             )}
-
         </div>
     )
 }

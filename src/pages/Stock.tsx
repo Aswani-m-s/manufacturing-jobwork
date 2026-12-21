@@ -25,44 +25,64 @@ interface Item {
     uom: string
 }
 
+interface StockData {
+    stock: StockRow[]
+    movements: Movement[]
+    items: Item[]
+}
+
 function Stock() {
     const [stock, setStock] = useState<StockRow[]>([])
     const [movements, setMovements] = useState<Movement[]>([])
     const [items, setItems] = useState<Item[]>([])
     const [loading, setLoading] = useState(false)
 
+    async function loadData(): Promise<StockData> {
+        const [
+            { data: stockData, error: stockError },
+            { data: movementData, error: movementError },
+            { data: itemData, error: itemError },
+        ] = await Promise.all([
+            supabase
+                .from('stock_summary')
+                .select('*'),
+
+            supabase
+                .from('stock_movements')
+                .select(
+                    'id, item_id, location_type, quantity_delta, movement_type, reason, created_at'
+                )
+                .order('created_at', { ascending: false })
+                .limit(100),
+
+            supabase
+                .from('items')
+                .select('id, code, name, uom'),
+        ])
+
+        if (stockError) throw stockError
+        if (movementError) throw movementError
+        if (itemError) throw itemError
+
+        return {
+            stock: (stockData || []) as StockRow[],
+            movements: (movementData || []) as Movement[],
+            items: (itemData || []) as Item[],
+        }
+    }
+
+    function updateData(data: StockData) {
+        setStock(data.stock)
+        setMovements(data.movements)
+        setItems(data.items)
+    }
+
     async function fetchData() {
         setLoading(true)
 
         try {
-            const [
-                { data: stockData, error: stockError },
-                { data: movementData, error: movementError },
-                { data: itemData, error: itemError },
-            ] = await Promise.all([
-                supabase
-                    .from('stock_summary')
-                    .select('*'),
-
-                supabase
-                    .from('stock_movements')
-                    .select('id, item_id, location_type, quantity_delta, movement_type, reason, created_at')
-                    .order('created_at', { ascending: false })
-                    .limit(100),
-
-                supabase
-                    .from('items')
-                    .select('id, code, name, uom'),
-            ])
-
-            if (stockError) throw stockError
-            if (movementError) throw movementError
-            if (itemError) throw itemError
-
-            setStock((stockData || []) as StockRow[])
-            setMovements((movementData || []) as Movement[])
-            setItems((itemData || []) as Item[])
-
+            const data = await loadData()
+            updateData(data)
         } catch (error) {
             const message =
                 error instanceof Error
@@ -70,14 +90,38 @@ function Stock() {
                     : 'Unable to load stock data'
 
             toast.error(message)
-
         } finally {
             setLoading(false)
         }
     }
 
     useEffect(() => {
-        void fetchData()
+        let cancelled = false
+
+        async function loadInitialData() {
+            try {
+                const data = await loadData()
+
+                if (!cancelled) {
+                    updateData(data)
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    const message =
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to load stock data'
+
+                    toast.error(message)
+                }
+            }
+        }
+
+        void loadInitialData()
+
+        return () => {
+            cancelled = true
+        }
     }, [])
 
     function getItem(itemId: string) {

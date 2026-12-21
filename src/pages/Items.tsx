@@ -31,25 +31,60 @@ function Items() {
         is_active: true,
     })
 
-    async function fetchItems() {
-        setLoading(true)
-
+    async function loadItems() {
         const { data, error } = await supabase
             .from('items')
             .select('*')
             .order('created_at', { ascending: false })
 
-        if (error) {
-            toast.error(error.message)
-        } else {
-            setItems(data || [])
-        }
+        if (error) throw error
 
-        setLoading(false)
+        return data || []
+    }
+
+    async function fetchItems() {
+        try {
+            const data = await loadItems()
+            setItems(data)
+        } catch (error: unknown) {
+            toast.error(
+                error instanceof Error ? error.message : 'Unable to load items'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     useEffect(() => {
-        fetchItems()
+        let cancelled = false
+
+        async function loadInitialItems() {
+            try {
+                const data = await loadItems()
+
+                if (!cancelled) {
+                    setItems(data)
+                }
+            } catch (error: unknown) {
+                if (!cancelled) {
+                    toast.error(
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to load items'
+                    )
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false)
+                }
+            }
+        }
+
+        void loadInitialItems()
+
+        return () => {
+            cancelled = true
+        }
     }, [])
 
     function openAddForm() {
@@ -114,9 +149,7 @@ function Items() {
         }
 
         toast.success(
-            editingId
-                ? 'Item updated successfully'
-                : 'Item added successfully'
+            editingId ? 'Item updated successfully' : 'Item added successfully'
         )
 
         setShowForm(false)
@@ -141,7 +174,7 @@ function Items() {
         }
     }
 
-    const filteredItems = items.filter((item) =>
+    const filteredItems = items.filter(item =>
         `${item.code} ${item.name} ${item.item_type}`
             .toLowerCase()
             .includes(search.toLowerCase())
@@ -149,8 +182,6 @@ function Items() {
 
     return (
         <div className="items-page">
-
-            {/* Page Heading */}
             <div className="page-heading">
                 <div>
                     <h1>Item Master</h1>
@@ -167,7 +198,6 @@ function Items() {
                 </button>
             </div>
 
-            {/* Item Summary */}
             <div className="item-summary">
                 <div className="item-summary-icon">
                     <Package size={23} />
@@ -179,7 +209,6 @@ function Items() {
                 </div>
             </div>
 
-            {/* Items Table */}
             <div className="items-panel">
                 <div className="items-toolbar">
                     <h3>All Items</h3>
@@ -193,7 +222,7 @@ function Items() {
                             type="text"
                             placeholder="Search items..."
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={e => setSearch(e.target.value)}
                         />
                     </div>
                 </div>
@@ -223,7 +252,7 @@ function Items() {
                                     </td>
                                 </tr>
                             ) : (
-                                filteredItems.map((item) => (
+                                filteredItems.map(item => (
                                     <tr key={item.id}>
                                         <td>
                                             <strong>{item.code}</strong>
@@ -247,9 +276,7 @@ function Items() {
                                                         : 'inactive-status'
                                                 }
                                             >
-                                                {item.is_active
-                                                    ? 'Active'
-                                                    : 'Inactive'}
+                                                {item.is_active ? 'Active' : 'Inactive'}
                                             </span>
                                         </td>
 
@@ -280,11 +307,9 @@ function Items() {
                 </div>
             </div>
 
-            {/* Add / Edit Modal */}
             {showForm && (
                 <div className="modal-overlay">
                     <div className="item-modal">
-
                         <div className="modal-heading">
                             <h2>
                                 {editingId ? 'Edit Item' : 'Add New Item'}
@@ -301,10 +326,7 @@ function Items() {
                         </div>
 
                         <form onSubmit={handleSubmit}>
-
-                            <label htmlFor="item-code">
-                                Item Code *
-                            </label>
+                            <label htmlFor="item-code">Item Code *</label>
 
                             <input
                                 id="item-code"
@@ -312,18 +334,13 @@ function Items() {
                                 type="text"
                                 required
                                 value={form.code}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        code: e.target.value,
-                                    })
+                                onChange={e =>
+                                    setForm({ ...form, code: e.target.value })
                                 }
                                 placeholder="Example: RM-001"
                             />
 
-                            <label htmlFor="item-name">
-                                Item Name *
-                            </label>
+                            <label htmlFor="item-name">Item Name *</label>
 
                             <input
                                 id="item-name"
@@ -331,37 +348,24 @@ function Items() {
                                 type="text"
                                 required
                                 value={form.name}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        name: e.target.value,
-                                    })
+                                onChange={e =>
+                                    setForm({ ...form, name: e.target.value })
                                 }
                                 placeholder="Enter item name"
                             />
 
-                            <label htmlFor="item-type">
-                                Item Type *
-                            </label>
+                            <label htmlFor="item-type">Item Type *</label>
 
                             <select
                                 id="item-type"
                                 name="item_type"
                                 value={form.item_type}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        item_type: e.target.value,
-                                    })
+                                onChange={e =>
+                                    setForm({ ...form, item_type: e.target.value })
                                 }
                             >
-                                <option value="Raw Material">
-                                    Raw Material
-                                </option>
-
-                                <option value="Finished Good">
-                                    Finished Good
-                                </option>
+                                <option value="Raw Material">Raw Material</option>
+                                <option value="Finished Good">Finished Good</option>
                             </select>
 
                             <label htmlFor="item-uom">
@@ -372,11 +376,8 @@ function Items() {
                                 id="item-uom"
                                 name="uom"
                                 value={form.uom}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        uom: e.target.value,
-                                    })
+                                onChange={e =>
+                                    setForm({ ...form, uom: e.target.value })
                                 }
                             >
                                 <option value="Nos">Nos</option>
@@ -388,19 +389,14 @@ function Items() {
                                 <option value="Set">Set</option>
                             </select>
 
-                            <label htmlFor="item-description">
-                                Description
-                            </label>
+                            <label htmlFor="item-description">Description</label>
 
                             <textarea
                                 id="item-description"
                                 name="description"
                                 value={form.description}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        description: e.target.value,
-                                    })
+                                onChange={e =>
+                                    setForm({ ...form, description: e.target.value })
                                 }
                                 placeholder="Optional description"
                             />
@@ -414,14 +410,13 @@ function Items() {
                                     name="is_active"
                                     type="checkbox"
                                     checked={form.is_active}
-                                    onChange={(e) =>
+                                    onChange={e =>
                                         setForm({
                                             ...form,
                                             is_active: e.target.checked,
                                         })
                                     }
                                 />
-
                                 Active
                             </label>
 
@@ -434,21 +429,14 @@ function Items() {
                                     Cancel
                                 </button>
 
-                                <button
-                                    type="submit"
-                                    className="primary-btn"
-                                >
-                                    {editingId
-                                        ? 'Update Item'
-                                        : 'Save Item'}
+                                <button type="submit" className="primary-btn">
+                                    {editingId ? 'Update Item' : 'Save Item'}
                                 </button>
                             </div>
-
                         </form>
                     </div>
                 </div>
             )}
-
         </div>
     )
 }

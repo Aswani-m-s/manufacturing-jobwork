@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
 import { RotateCcw, RefreshCw } from 'lucide-react'
@@ -25,19 +26,22 @@ interface Receipt {
     created_at: string
 }
 
+interface ReturnsData {
+    jobs: JobWork[]
+    receipts: Receipt[]
+}
+
 function Returns() {
     const [jobs, setJobs] = useState<JobWork[]>([])
     const [receipts, setReceipts] = useState<Receipt[]>([])
     const [selectedJob, setSelectedJob] = useState('')
-    const [receiptNumber, setReceiptNumber] = useState(
-        `GRN-${Date.now().toString().slice(-6)}`
-    )
+    const [receiptNumber, setReceiptNumber] = useState('')
     const [accepted, setAccepted] = useState('0')
     const [rejected, setRejected] = useState('0')
     const [lost, setLost] = useState('0')
     const [loading, setLoading] = useState(false)
 
-    async function fetchData() {
+    async function loadData(): Promise<ReturnsData> {
         const { data: jobData, error: jobError } = await supabase
             .from('job_works')
             .select(`
@@ -51,12 +55,7 @@ function Returns() {
             .in('status', ['dispatched', 'partially_returned'])
             .order('created_at', { ascending: false })
 
-        if (jobError) {
-            toast.error(jobError.message)
-            return
-        }
-
-        setJobs((jobData || []) as unknown as JobWork[])
+        if (jobError) throw jobError
 
         const { data: receiptData, error: receiptError } = await supabase
             .from('receipts')
@@ -64,19 +63,63 @@ function Returns() {
             .order('created_at', { ascending: false })
             .limit(20)
 
-        if (receiptError) {
-            toast.error(receiptError.message)
-            return
-        }
+        if (receiptError) throw receiptError
 
-        setReceipts((receiptData || []) as Receipt[])
+        return {
+            jobs: (jobData || []) as unknown as JobWork[],
+            receipts: (receiptData || []) as Receipt[],
+        }
+    }
+
+    function updateData(data: ReturnsData) {
+        setJobs(data.jobs)
+        setReceipts(data.receipts)
+    }
+
+    async function fetchData() {
+        try {
+            const data = await loadData()
+            updateData(data)
+        } catch (error) {
+            const message =
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to load receipt data'
+
+            toast.error(message)
+        }
     }
 
     useEffect(() => {
-        void fetchData()
+        let cancelled = false
+
+        async function loadInitialData() {
+            try {
+                const data = await loadData()
+
+                if (!cancelled) {
+                    updateData(data)
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    const message =
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to load receipt data'
+
+                    toast.error(message)
+                }
+            }
+        }
+
+        void loadInitialData()
+
+        return () => {
+            cancelled = true
+        }
     }, [])
 
-    async function submitReceipt(e: React.FormEvent) {
+    async function submitReceipt(e: FormEvent<HTMLFormElement>) {
         e.preventDefault()
 
         if (!selectedJob || !receiptNumber.trim()) {
